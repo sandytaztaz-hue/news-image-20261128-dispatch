@@ -482,11 +482,15 @@ TIMELINE = ("05:30 KUNAR BLAST \u00b7 08:00 TAIWAN POLLS \u00b7 "
             "13:30 MACY'S \u00b7 15:27 TALLY \u00b7 "
             "17:30 CA QUAKE \u00b7 18:00 QATAR GP")
 
-DATE_CHECK = ("DATE CHECK \u2014 DELIBERATELY LEFT OUT: US disables Pacific Archer Fri 27 Nov \u00b7 "
-              "Kenya cult verdict Fri 27 Nov \u00b7 Germany \u20ac556bn budget Fri 27 Nov \u00b7 "
-              "ICJ Rohingya ruling 21 Nov \u00b7 "
-              "Norse Atlantic filing Fri 27 Nov \u00b7 Mercury sunk off Libya, earlier Nov \u00b7 "
-              "Niger attack Fri 27 Nov")
+DATE_CHECK = [
+    # Two explicit lines: the repeated "Fri 27 Nov" is factored into the
+    # header (all five dated items are 27 Nov) so no date phrase can ever
+    # split across a line break. The two exceptions keep their own dates.
+    "DATE CHECK \u2014 LEFT OUT 27 NOV: US disables Pacific Archer \u00b7 "
+    "Kenya cult ruling \u00b7 German \u20ac556bn budget",
+    "ICJ Rohingya ruling 21 Nov \u00b7 Norse Atlantic filing \u00b7 "
+    "Mercury sunk, Libya, earlier Nov \u00b7 Niger attack",
+]
 
 REGIONS = [("EUROPE", 10), ("MIDDLE EAST", 8), ("AFRICA", 5), ("ASIA", 9),
            ("AMERICAS", 6), ("OCEANIA", 3), ("WORLD", 3)]
@@ -497,7 +501,7 @@ MAP_PINS = [  # (pin number, short label, lon, lat)
     (5, "Kyiv", 30.5, 50.4), (6, "Gaza City", 34.5, 31.5),
     (7, "Riyadh", 46.7, 24.6), (8, "New York", -74.0, 40.7),
     (9, "Crete", 25.0, 35.2), (10, "New York", -74.0, 40.7),
-    (11, "Peru", -75.0, -9.2), (12, "Falklands", -59.0, -51.7),
+    (11, "Peru", -78.0, -9.2), (12, "Falklands", -59.0, -51.7),
     (13, "Entebbe", 32.5, 0.0),
 ]
 
@@ -884,7 +888,7 @@ LAND_LINE = bytes((90, 105, 80))
 
 
 PIN_OFFSETS = {5: (-18, -12), 9: (-20, 6), 6: (2, 16), 7: (16, 2),
-               1: (6, -12), 13: (-16, 8), 8: (-14, -10), 10: (14, 10)}
+               1: (6, -12), 13: (-16, 8), 8: (-14, -10), 10: (-5, 13)}
 
 
 def project(lon, lat, x0, y0, mw, mh):
@@ -1080,7 +1084,16 @@ def build():
         r = i if i < 16 else i - 16
         iy = ly + 22 + r * 14
         num = "%d." % (14 + i)
-        cv.draw_text(col_x[col], iy, num, 2, RED, bold=True)
+        # Bold stamps each glyph 1px to the right, which eats the 1px
+        # advance gap, so the two digits of a number fused into one red
+        # smear. Draw the number a glyph at a time with 2px of extra
+        # clearance between digits (3px nominal, 2px clear of ink); the
+        # item text keeps its old x so the column fit is unchanged.
+        nx = col_x[col]
+        for j, ch in enumerate(num):
+            nx = cv.draw_text(nx, iy, ch, 2, RED, bold=True)
+            if j < len(num) - 1:
+                nx += 2
         tx = col_x[col] + text_width(num + " ", 2, True)
         w = fit([(item, 334 - (tx - col_x[col]), 2, False, 1)])[0][0]
         cv.draw_text(tx, iy, w, 2, INK)
@@ -1097,9 +1110,13 @@ def build():
     # ---- date check ----------------------------------------------------
     dy = 946
     cv.border(M, dy, W - M, dy + 46, RED, 2)
-    dc = fit([(DATE_CHECK, W - 2 * M - 20, 2, False, 3)])[0]
-    for i, ln in enumerate(dc):
-        cv.draw_text(M + 10, dy + 4 + i * 14, ln, 2, RED_DK)
+    # Two lines in a 46px box: start 9px down so the text sits centred
+    # with clear padding top and bottom instead of touching the border.
+    # The box only fits two lines; fail loudly if a third is ever added.
+    assert len(DATE_CHECK) == 2, "date check must be exactly two lines"
+    dc = fit([(ln, W - 2 * M - 20, 2, False, 1) for ln in DATE_CHECK])
+    for i, lines in enumerate(dc):
+        cv.draw_text(M + 10, dy + 9 + i * 14, lines[0], 2, RED_DK)
     # ---- footer --------------------------------------------------------
     cv.draw_text(
         W // 2, 996,
